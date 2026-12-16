@@ -1,0 +1,5 @@
+{
+  "extends": "./quality/sdk/tsconfig.json",
+  "compilerOptions": { "rootDir": "src" },
+  "include": ["src"]
+}

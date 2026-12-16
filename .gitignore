@@ -1,0 +1,8 @@
+node_modules/
+.orca/
+
+.turbo/
+test-results/
+playwright-report/
+build/
+.DS_Store
