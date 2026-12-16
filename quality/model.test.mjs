@@ -188,3 +188,31 @@ test("match exact local IDs, reject ambiguous parents, ignore network images and
   assert.equal(s.projects[0].alias, "Demo");
   assert.equal(s.projects[1].alias, undefined);
 });
+import { baselineBatch } from "../src/model.ts";
+test("one-time settlement requires an exact count and cutoff and never mutes a blocked or running agent", () => {
+  const baseline = { through: 100, count: 2, includeWaiting: true };
+  const snapshot = {
+    baseline,
+    threads: [
+      { ...t, id: "first" },
+      { ...t, id: "second", state: "waiting" },
+    ],
+  };
+  const batch = (now = 101) => baselineBatch(snapshot, {}, c, now).length;
+  assert.equal(batch(), 2);
+  assert.equal(batch(99), 0);
+  assert.equal(batch(3600101), 0);
+  baseline.count = 1;
+  assert.equal(batch(), 0);
+  baseline.count = 2;
+  baseline.includeWaiting = false;
+  assert.equal(batch(), 0);
+  baseline.includeWaiting = true;
+  snapshot.threads[0].at = 101;
+  assert.equal(batch(), 0);
+  snapshot.threads[0].at = 100;
+  for (const state of ["working", "blocked"]) {
+    snapshot.threads[1].state = state;
+    assert.equal(batch(), 0);
+  }
+});

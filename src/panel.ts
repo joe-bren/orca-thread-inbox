@@ -1,5 +1,6 @@
 import {
   agents,
+  baselineBatch,
   canNest,
   canSettle,
   parentOf,
@@ -38,6 +39,7 @@ import {
   fail,
 } from "./ui.ts";
 type Prefs = Config & {
+  baselineAt?: number;
   project: string;
   icons: Record<string, string>;
   favorites: string[];
@@ -1009,6 +1011,21 @@ function draw() {
           ),
         );
     }
+  for (const t of rows) {
+    if (
+      !archive &&
+      m(t).settled &&
+      (t.state === "waiting" || t.state === "blocked")
+    ) {
+      const prompt = btn(
+        "Needs input · " + name(t),
+        () => open(t),
+        undefined,
+        "request truncate",
+      );
+      main.append(prompt);
+    }
+  }
   const sections: Shelf[] = archive
     ? ["Archive"]
     : ["Pinned", "Inbox", "Working", "Snoozed", "Settled"];
@@ -1165,6 +1182,34 @@ async function refresh() {
     snapshot = next;
     spaces = new Map(next.spaces.map((w) => [w.id, w]));
     if (!scoped().length) prefs.project = "";
+    const plan = next.baseline;
+    if (
+      plan &&
+      plan.through > (prefs.baselineAt ?? 0) &&
+      !historyId &&
+      !prefs.project &&
+      !archive &&
+      !filter &&
+      !onlyUnread &&
+      !dialog.open &&
+      !selected.size
+    ) {
+      const rows = baselineBatch(next, meta, prefs, Date.now());
+      if (rows.length) {
+        prefs.baselineAt = plan.through;
+        mutate(rows.length + " threads settled", () => {
+          for (const t of rows) {
+            meta[t.id] =
+              t.state === "waiting"
+                ? { ...m(t), settled: plan.through }
+                : edit(t, m(t), "settle", plan.through);
+          }
+        });
+      } else
+        next.warnings.push(
+          "Settlement skipped. Check the Inbox count and cutoff.",
+        );
+    }
     tick();
     draw();
   } catch (err) {
