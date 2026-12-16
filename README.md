@@ -11,7 +11,7 @@ An unofficial adaptation of [T3 Code](https://github.com/pingdotgg/t3code), inde
 Requires Orca 1.4.311 or newer with plugins enabled.
 
 ```sh
-orca plugin install joe-bren/orca-thread-inbox@v1.1.1 --json
+orca plugin install joe-bren/orca-thread-inbox@v1.1.2 --json
 ```
 
 Review the requested permissions. If you agree, run the approval command Orca returns. Select **Thread Inbox** in the sidebar or run the following.
