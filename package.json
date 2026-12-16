@@ -1,0 +1,13 @@
+{
+  "name": "thread-inbox",
+  "private": true,
+  "packageManager": "pnpm@12.9.1",
+  "scripts": {
+    "check": "turbo run lint typecheck test build",
+    "format": "prettier --write src quality/*.mjs *.json"
+  },
+  "devDependencies": {
+    "turbo": "2.11.10",
+    "prettier": "3.10.3"
+  }
+}

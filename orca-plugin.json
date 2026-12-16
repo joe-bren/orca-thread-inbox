@@ -1,0 +1,53 @@
+{
+  "manifestVersion": 2,
+  "id": "thread-inbox",
+  "name": "Thread Inbox",
+  "version": "1.0.0",
+  "description": "Triage agent threads across projects. Group, pin, snooze, settle and resume work.",
+  "engines": {
+    "orca": ">=1.4.311"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "inbox",
+        "title": "Thread Inbox",
+        "icon": "layers",
+        "entry": "src/panel.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "history:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ]
+}

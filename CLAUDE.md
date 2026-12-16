@@ -1,0 +1,2 @@
+# Thread Inbox
+Work from a branch based on origin/main. Keep all plugin code in src and use only documented Orca APIs. Never include local projects, sessions, prompts or credentials in fixtures. Keep native controls accessible. Validate inputs at the worker boundary and keep the manifest grants minimal. Run pnpm check, orca plugin validate . --json, orca plugin test . --json and orca plugin check . --json. Update feature coverage and attribution when porting upstream behavior. Refresh quality/sdk from orca plugin types when raising the minimum host.

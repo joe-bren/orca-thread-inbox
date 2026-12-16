@@ -1,0 +1,14 @@
+{
+  "globalDependencies": [
+    "src/**",
+    "orca-plugin.json",
+    "tsconfig.json",
+    "*.json"
+  ],
+  "tasks": {
+    "lint": {},
+    "typecheck": {},
+    "test": { "cache": false },
+    "build": { "dependsOn": ["typecheck"], "outputs": ["build/**"] }
+  }
+}
