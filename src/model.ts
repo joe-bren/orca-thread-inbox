@@ -1,7 +1,10 @@
 import type { HostResult, HostParams } from "orca/host";
 import { isThreadWokeUnseen } from "./upstream.ts";
 export type Workspace = HostResult<"workspace.list">["workspaces"][number];
-export type Project = HostResult<"project.list">["projects"][number];
+export type Project = HostResult<"project.list">["projects"][number] & {
+  logo?: string;
+  alias?: string;
+};
 export type Agent = HostParams<"agent.resume">["agent"];
 export const agents: Agent[] = [
   "codex",
@@ -32,6 +35,10 @@ export const agents: Agent[] = [
   "hermes",
 ];
 export type Thread = {
+  parent?: string;
+  outside?: string;
+  displayProject?: string;
+  running?: boolean;
   id: string;
   workspace: string;
   title: string;
@@ -60,6 +67,7 @@ export type Launch = {
   background: boolean;
 };
 export type Meta = {
+  parent?: string | null;
   title?: string;
   group?: string;
   pin?: number;
@@ -90,6 +98,9 @@ export const defaults: Config = {
   groupProjects: false,
   keepPR: true,
 };
+export function canSettle(t: Thread) {
+  return !t.running && ["past", "done", "failed"].includes(t.state);
+}
 export function attention(t: Thread) {
   return ["blocked", "waiting", "failed"].includes(t.state);
 }
@@ -141,7 +152,7 @@ export function reconcile(t: Thread, prev: Meta, c: Config, now: number): Meta {
     !m.note &&
     !unread(t, m) &&
     !attention(t) &&
-    t.state !== "working" &&
+    canSettle(t) &&
     !(c.keepPR && m.link?.includes("/pull/"))
   )
     m.settled = now;
@@ -190,11 +201,7 @@ export function edit(
       delete m.pin;
       break;
     case "settle":
-      if (
-        t.state === "working" ||
-        t.state === "blocked" ||
-        t.state === "waiting"
-      )
+      if (!canSettle(t))
         throw Error("Finish active work and answer requests before settling.");
       delete m.pin;
       delete m.until;
@@ -246,3 +253,60 @@ export function link(value: string) {
     throw Error("Use a plain HTTPS issue or PR link on GitHub or GitLab.");
   return url.href;
 }
+
+export function parentOf(t: Thread, meta: Record<string, Meta>) {
+  const override = meta[t.id]?.parent;
+  return override === undefined ? t.parent : (override ?? undefined);
+}
+export function canNest(
+  child: Thread,
+  parent: Thread,
+  byId: Map<string, Thread>,
+  meta: Record<string, Meta>,
+) {
+  const seen = new Set([child.id]);
+  let at: Thread | undefined = parent;
+  while (at) {
+    if (seen.has(at.id)) return false;
+    seen.add(at.id);
+    at = byId.get(parentOf(at, meta) ?? "");
+  }
+  return true;
+}
+
+// Keep the shelf's existing order between families, even if a child is newest.
+export function tree(items: Thread[], meta: Record<string, Meta>) {
+  const byId = new Map(items.map((t) => [t.id, t]));
+  const children = new Map<string, Thread[]>();
+  const roots = new Set<Thread>();
+  const up = new Map<string, Thread>();
+  for (const t of items) {
+    const parent = byId.get(parentOf(t, meta) ?? "");
+    if (!parent || !canNest(t, parent, byId, meta)) continue;
+    up.set(t.id, parent);
+    const list = children.get(parent.id) ?? [];
+    list.push(t);
+    children.set(parent.id, list);
+  }
+  for (const t of items) {
+    let root = t;
+    while (up.has(root.id)) root = up.get(root.id)!;
+    roots.add(root);
+  }
+  function branch(t: Thread): Branch {
+    const nodes = (children.get(t.id) ?? []).map(branch);
+    return {
+      t,
+      nodes,
+      count: nodes.reduce((n, x) => n + x.count + 1, 0),
+      active: !canSettle(t) || nodes.some((x) => x.active),
+    };
+  }
+  return [...roots].map(branch);
+}
+export type Branch = {
+  t: Thread;
+  nodes: Branch[];
+  count: number;
+  active: boolean;
+};

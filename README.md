@@ -11,7 +11,7 @@ An unofficial adaptation of [T3 Code](https://github.com/pingdotgg/t3code), inde
 Requires Orca 1.4.311 or newer with plugins enabled.
 
 ```sh
-orca plugin install joe-bren/orca-thread-inbox@v1.0.0 --json
+orca plugin install joe-bren/orca-thread-inbox@v1.1.0 --json
 ```
 
 Review the requested permissions. If you agree, run the approval command Orca returns. Select **Thread Inbox** in the sidebar or run the following.
@@ -21,6 +21,9 @@ orca plugin open joe-bren.thread-inbox --panel inbox --json
 ```
 
 ## Daily use
+
+- **Settle all** previews the eligible count for the current Inbox filter. Confirm to move that batch to Settled. If any selected thread changes activity, refresh and review the new count.
+- Use **Thread actions → Nest under…** to choose a parent in the same project, move a child to the top level or restore automatic nesting. The arrow beside a parent folds its descendants. Search reveals matching children. A child keeps its own shelf, read state and actions.
 
 - **All projects** filters the list. Pin favorites or use the project menu to change initials, open or rename a workspace, start a thread there or load its recent history.
 - **+** starts an agent in an existing workspace. For a separate Git worktree, supply a new name and optionally a base branch. **Background** or Cmd/Ctrl+Enter starts the task and opens a fresh composer. **Save draft** keeps an unsent prompt locally.
@@ -33,6 +36,27 @@ orca plugin open joe-bren.thread-inbox --panel inbox --json
 This plugin runs a trusted Node worker with your account's machine access. Its Orca grants cover workspace metadata, navigation, renaming and creation, agent status, launch and resume, local session history metadata, and plugin storage. A session title may contain prompt text. Starting work may run project setup scripts and use a paid agent account.
 
 The plugin uses documented host calls. It does not read terminal output, load T3's database, request keys or make external network requests. A link opens through Orca on your click. Notes, titles, saved prompts and inbox state are local, unencrypted plugin data. Keep secrets out. Disabling the plugin leaves native workspaces and sessions intact.
+
+## Local logos and automatic nesting
+
+Orca omits subagent transcripts from session history. This plugin nests sessions that Orca lists. It can match them by exact session ID to parent links from locally installed Cloudroom or Codex. Both integrations default to off. Put an optional file at `~/.config/orca-thread-inbox/projects.json` and refresh.
+
+```json
+{
+  "cloudroom": true,
+  "codex": true,
+  "projects": {
+    "/absolute/path/to/project": {
+      "label": "Example",
+      "source": "Example"
+    }
+  }
+}
+```
+
+Add a `logo` field alongside `label` with a base64 PNG data URI up to 32 KiB. The project key must match the local Orca project path. Custom initials override a logo. The optional `source` matches a Cloudroom project name for sessions that Orca assigns to a folder. It changes the display and filter only. Opening the session still targets the original workspace.
+
+Enable only sources you use. The worker opens `~/.gui-cloudroom/cloudroom.db` or `~/.codex/state_5.sqlite` read-only for project names and thread relationships. It never selects event bodies or prompts. These external schemas can change. If a source is unavailable, manual nesting remains available. A parent outside the current shelf or session window appears as a reference above its children.
 
 ## Development
 

@@ -1,3 +1,4 @@
+import { decorate } from "./local.ts";
 import type { OrcaWorkerApi } from "orca/worker";
 import {
   agents,
@@ -74,7 +75,8 @@ export default function activate(o: OrcaWorkerApi) {
         agent: h.agent,
         title: h.title || h.agent,
         at: h.updatedAt,
-        state: "past",
+        state: h.running ? "working" : "past",
+        running: h.running,
         branch: h.branch ?? undefined,
         messages: h.messageCount,
         tokens: h.totalTokens,
@@ -107,6 +109,7 @@ export default function activate(o: OrcaWorkerApi) {
           const failure = failures.get(session || terminal!);
           rows.set(id, {
             ...prior,
+            running: a.state === "working",
             id,
             workspace: w.id,
             agent,
@@ -129,15 +132,15 @@ export default function activate(o: OrcaWorkerApi) {
       warnings.push(
         "Could not load agents in " + missed + " workspaces. Refresh to retry.",
       );
-    return (latest = JSON.parse(
-      JSON.stringify({
-        spaces: ws.workspaces,
-        projects: ps.projects,
-        threads: [...rows.values()],
-        warnings,
-        current: ctx?.workspaceId,
-      }),
-    ));
+    const snapshot: Snapshot = {
+      spaces: ws.workspaces,
+      projects: ps.projects,
+      threads: [...rows.values()],
+      warnings,
+      current: ctx?.workspaceId,
+    };
+    await decorate(snapshot);
+    return (latest = JSON.parse(JSON.stringify(snapshot)));
   }
   function snapshot() {
     return (inflight ??= scan().finally(() => {
