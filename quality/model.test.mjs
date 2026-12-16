@@ -216,3 +216,31 @@ test("one-time settlement requires an exact count and cutoff and never mutes a b
     assert.equal(batch(), 0);
   }
 });
+
+import { rehome } from "../src/model.ts";
+test("importing a local project moves session state once without crossing hosts or matching by title", () => {
+  const old = JSON.stringify(["home", "codex", "session", "a"]);
+  const row = { id: "new", workspace: "repo", agent: "codex", session: "a" };
+  const s = {
+    spaces: [
+      { id: "home", kind: "folder", path: "/demo", hostId: "local" },
+      { id: "repo", kind: "worktree", path: "/demo/app", hostId: "local" },
+    ],
+    threads: [row],
+  };
+  const meta = { [old]: { settled: 81 }, child: { parent: old } };
+  const collapsed = ["branch:" + old];
+  s.spaces[1].hostId = "ssh:demo";
+  assert.equal(rehome(s, meta, collapsed), false);
+  s.spaces[1].hostId = "local";
+  s.threads.push({ ...row, id: old, workspace: "home" });
+  assert.equal(rehome(s, meta, collapsed), false);
+  s.threads.pop();
+  s.spaces[1].path = "/demo2/app";
+  assert.equal(rehome(s, meta, collapsed), false);
+  s.spaces[1].path = "/demo/app";
+  assert.equal(rehome(s, meta, collapsed), true);
+  assert.deepEqual(meta, { new: { settled: 81 }, child: { parent: "new" } });
+  assert.deepEqual(collapsed, ["branch:new"]);
+  assert.equal(rehome(s, meta, collapsed), false);
+});

@@ -12,6 +12,7 @@ import {
   link,
   order,
   reconcile,
+  rehome,
   shelf,
   unread,
   woke,
@@ -1179,6 +1180,7 @@ async function refresh() {
         }
       }
     }
+    if (!historyId && rehome(next, meta, prefs.collapsed)) void save();
     snapshot = next;
     spaces = new Map(next.spaces.map((w) => [w.id, w]));
     if (!scoped().length) prefs.project = "";

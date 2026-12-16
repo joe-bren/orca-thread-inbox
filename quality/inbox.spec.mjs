@@ -199,3 +199,24 @@ test("one-time settlement leaves waiting agents reachable and Undo persists", as
   await expect(b(p, "Settled")).toContainText("0");
   await expect(p.locator(".thread")).toHaveCount(4);
 });
+test("local project artwork renders in threads and the picker", async ({
+  page: p,
+}) => {
+  await p.evaluate(() => {
+    const api = window.orca.plugin,
+      request = api.request;
+    const logo = document.createElement("canvas").toDataURL();
+    api.request = async (...args) => ({
+      ...(await request(...args)),
+      projects: [{ id: "Orbit", hostId: "local", alias: "Orbit Studio", logo }],
+    });
+  });
+  await b(p, "Refresh").click();
+  await expect(p.locator(".thread .logo")).toHaveCount(2);
+  await b(p, "All projects").click();
+  const image = p.locator("dialog .logo");
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
+  await image.click();
+  await expect(p.locator(".picker .logo")).toBeVisible();
+});

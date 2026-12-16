@@ -341,3 +341,67 @@ export function baselineBatch(
     return [];
   return rows;
 }
+
+// Registering a local repository can reassign a session previously scoped
+// to its enclosing folder. Never merge live duplicates or cross host boundaries.
+export function rehome(
+  s: Snapshot,
+  meta: Record<string, Meta>,
+  collapsed: string[],
+) {
+  const local = new Map(
+    s.spaces
+      .filter((w) => !w.hostId || w.hostId === "local")
+      .map((w) => [w.id, w]),
+  );
+  const keys = new Map<string, Thread | null>();
+  const bySession = (agent: string, session: string) =>
+    JSON.stringify([agent, session]);
+  for (const t of s.threads) {
+    if (!t.session || !local.has(t.workspace)) continue;
+    const key = bySession(t.agent, t.session);
+    keys.set(key, keys.has(key) ? null : t);
+  }
+  const moves = new Map<string, string>();
+  for (const old of Object.keys(meta)) {
+    let tuple: unknown;
+    try {
+      tuple = JSON.parse(old);
+    } catch {
+      continue;
+    }
+    if (
+      !Array.isArray(tuple) ||
+      tuple.length !== 4 ||
+      tuple[2] !== "session" ||
+      !tuple.every((v) => typeof v === "string")
+    )
+      continue;
+    const prior = local.get(tuple[0]);
+    if (prior?.kind !== "folder") continue;
+    const next = keys.get(bySession(tuple[1], tuple[3]));
+    if (!next || meta[next.id]) continue;
+    const dest = local.get(next.workspace)!;
+    if (
+      dest.kind !== "worktree" ||
+      !dest.path.startsWith(prior.path.replace(/[/\\]$/, "") + "/")
+    )
+      continue;
+    moves.set(old, next.id);
+  }
+  let changed = false;
+  const destinations = [...moves.values()];
+  for (const [old, id] of moves) {
+    if (destinations.indexOf(id) !== destinations.lastIndexOf(id)) continue;
+    changed = true;
+    meta[id] = meta[old];
+    delete meta[old];
+    for (const entry of Object.values(meta))
+      if (entry.parent === old) entry.parent = id;
+    for (const prefix of ["branch:", "family:"]) {
+      const i = collapsed.indexOf(prefix + old);
+      if (i >= 0) collapsed[i] = prefix + id;
+    }
+  }
+  return changed;
+}

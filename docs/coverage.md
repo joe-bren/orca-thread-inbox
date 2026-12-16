@@ -5,7 +5,7 @@ This is an independent plugin for Orca. It uses [the upstream thread guide](http
 | Workflow | Behavior here |
 | --- | --- |
 | Inbox and Working | A session or live agent terminal is a thread. Waiting and blocked statuses surface as Input. Failures depend on Orca reporting a failure event. Grouped work stays together. Pinning and manual order are local. |
-| Projects | Uses Orca workspaces across hosts. Add or clone repos and manage machines in Orca. The plugin can create worktrees in existing Git projects. No independent scratch directory manager or moving conversations between repositories. |
+| Projects | Uses Orca workspaces across hosts. Registering a nested Git project preserves local triage when a unique session moves out of its enclosing folder. Add or clone repos and manage machines in Orca. The plugin can create worktrees in existing Git projects. No independent scratch directory manager or moving conversations between repositories. |
 | Project logos | Optional local PNGs and project labels appear in the picker, project headers and session rows. Native Orca icons remain independent. |
 | Subagents | The [T3 sidebar guide](https://github.com/pingdotgg/t3code/blob/e783df705d01577366c19e6bb2743c1386b07261/docs/user/thread-sidebar.md) describes parent relationships. Here each shelf shows a collapsible tree with manual overrides and optional local Cloudroom and Codex ID matching. Orca omits subagent-only transcripts. No actions cascade to descendants. |
 | Thread management | Local aliases, groups, pin, read, notes, archive and restore, search, link and bulk actions. Archive only hides rows in this plugin. No native session deletion. |
