@@ -179,3 +179,23 @@ test("busy sessions abort a stale bulk confirmation", async ({ page: p }) => {
   await expect(p.locator("dialog .error")).toContainText("Threads changed");
   await expect(b(p, "Settled")).toContainText("0");
 });
+test("one-time settlement leaves waiting agents reachable and Undo persists", async ({
+  page: p,
+}) => {
+  await p.evaluate(() => {
+    const api = window.orca.plugin,
+      request = api.request;
+    const baseline = { through: Date.now(), count: 4, includeWaiting: true };
+    api.request = async (...args) => ({
+      ...(await request(...args)),
+      baseline,
+    });
+  });
+  await b(p, "Refresh").click();
+  await expect(b(p, "Settled")).toContainText("4");
+  await expect(p.locator(".request")).toContainText("Needs input");
+  await b(p, "Undo").click();
+  await b(p, "Refresh").click();
+  await expect(b(p, "Settled")).toContainText("0");
+  await expect(p.locator(".thread")).toHaveCount(4);
+});

@@ -450,3 +450,11 @@ aside button {
 .disclosure:disabled {
   opacity: 1;
 }
+.request {
+  display: block;
+  width: 100%;
+  color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  padding: 8px;
+  margin: 4px 0;
+}

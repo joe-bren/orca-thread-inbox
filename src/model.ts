@@ -51,7 +51,13 @@ export type Thread = {
   messages?: number;
   tokens?: number;
 };
+export type Baseline = {
+  through: number;
+  count: number;
+  includeWaiting: boolean;
+};
 export type Snapshot = {
+  baseline?: Baseline;
   projects: Project[];
   spaces: Workspace[];
   threads: Thread[];
@@ -310,3 +316,28 @@ export type Branch = {
   count: number;
   active: boolean;
 };
+
+// A one-time local import. A changed Inbox cancels the whole operation.
+export function baselineBatch(
+  snapshot: Snapshot,
+  meta: Record<string, Meta>,
+  c: Config,
+  now: number,
+) {
+  const plan = snapshot.baseline;
+  if (!plan || plan.through > now || now - plan.through > 3600000) return [];
+  const rows = snapshot.threads.filter(
+    (t) => shelf(t, meta[t.id] ?? {}, c) === "Inbox",
+  );
+  if (
+    rows.length !== plan.count ||
+    rows.some(
+      (t) =>
+        t.at > plan.through ||
+        (!canSettle(t) &&
+          !(plan.includeWaiting && t.state === "waiting" && !t.running)),
+    )
+  )
+    return [];
+  return rows;
+}

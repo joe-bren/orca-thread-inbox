@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "thread-inbox",
   "name": "Thread Inbox",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Triage agent threads across projects. Group, pin, snooze, settle and resume work.",
   "engines": {
     "orca": ">=1.4.311"

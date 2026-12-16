@@ -11,7 +11,7 @@ An unofficial adaptation of [T3 Code](https://github.com/pingdotgg/t3code), inde
 Requires Orca 1.4.311 or newer with plugins enabled.
 
 ```sh
-orca plugin install joe-bren/orca-thread-inbox@v1.1.0 --json
+orca plugin install joe-bren/orca-thread-inbox@v1.1.1 --json
 ```
 
 Review the requested permissions. If you agree, run the approval command Orca returns. Select **Thread Inbox** in the sidebar or run the following.
@@ -57,6 +57,12 @@ Orca omits subagent transcripts from session history. This plugin nests sessions
 Add a `logo` field alongside `label` with a base64 PNG data URI up to 32 KiB. The project key must match the local Orca project path. Custom initials override a logo. The optional `source` matches a Cloudroom project name for sessions that Orca assigns to a folder. It changes the display and filter only. Opening the session still targets the original workspace.
 
 Enable only sources you use. The worker opens `~/.gui-cloudroom/cloudroom.db` or `~/.codex/state_5.sqlite` read-only for project names and thread relationships. It never selects event bodies or prompts. These external schemas can change. If a source is unavailable, manual nesting remains available. A parent outside the current shelf or session window appears as a reference above its children.
+
+## One-time settlement
+
+To start with a clear Inbox, add a temporary top-level `baseline` object in the same local config file. Use `through` for the current Unix timestamp in milliseconds and `count` for the exact Inbox count (1–200). Optional `includeWaiting` defaults to false. When true, a waiting session moves to Settled and keeps a visible **Needs input** shortcut. Running agents and blocked approvals always prevent the batch.
+
+Refresh the unfiltered All projects view within one hour. The panel checks count and timestamps and applies a cutoff only once. Remove the temporary field afterward. Use Undo immediately or move threads back from Settled. This changes only local triage metadata.
 
 ## Development
 

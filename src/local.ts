@@ -44,6 +44,22 @@ export function associate(
   config: RecordValue,
   links: RecordValue[],
 ) {
+  const plan = config.baseline;
+  if (
+    record(plan) &&
+    typeof plan.through === "number" &&
+    Number.isSafeInteger(plan.through) &&
+    typeof plan.count === "number" &&
+    Number.isInteger(plan.count) &&
+    plan.count > 0 &&
+    plan.count <= 200
+  ) {
+    s.baseline = {
+      through: plan.through,
+      count: plan.count,
+      includeWaiting: plan.includeWaiting === true,
+    };
+  }
   const local = (host: string | null) => !host || host === "local";
   const projects = new Map<string, string>();
   if (record(config.projects))
