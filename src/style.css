@@ -393,3 +393,60 @@ aside {
 aside button {
   pointer-events: auto;
 }
+.logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  flex: none;
+  object-fit: contain;
+}
+.mark .logo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.mark {
+  position: relative;
+}
+.unread .mark:after {
+  left: -3px;
+  top: -3px;
+}
+.settleAll,
+.disclosure,
+.family {
+  font-size: 11px;
+  color: var(--dim);
+  gap: 3px;
+}
+.settleAll,
+.disclosure {
+  white-space: nowrap;
+  flex: none;
+}
+.settleAll:hover,
+.disclosure:hover,
+.family:hover {
+  color: var(--fg);
+}
+.disclosure {
+  padding: 4px 1px;
+}
+.disclosure svg,
+.family svg,
+.settleAll svg {
+  width: 13px;
+  height: 13px;
+}
+.nested {
+  border-left: 1px solid var(--rule);
+  border-radius: 0 7px 7px 0;
+}
+.family {
+  width: 100%;
+  margin-top: 4px;
+}
+.family:disabled,
+.disclosure:disabled {
+  opacity: 1;
+}

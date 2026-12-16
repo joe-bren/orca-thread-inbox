@@ -1,5 +1,10 @@
 import {
   agents,
+  canNest,
+  canSettle,
+  parentOf,
+  tree,
+  type Branch,
   attention,
   defaults,
   edit,
@@ -71,7 +76,28 @@ const search = el("input"),
 const space = (t: Thread) => spaces.get(t.workspace)!,
   m = (t: Thread) => meta[t.id] ?? {},
   name = (t: Thread) => m(t).title || t.title;
+const displaySpace = (t: Thread) =>
+  (t.displayProject &&
+    snapshot.spaces.find(
+      (w) =>
+        w.projectId === t.displayProject && (w.hostId || "local") === "local",
+    )) ||
+  space(t);
+const info = (w: Workspace) =>
+  snapshot.projects.find(
+    (p) =>
+      p.id === w.projectId && (p.hostId || "local") === (w.hostId || "local"),
+  );
+function logo(w: Workspace) {
+  const src = info(w)?.logo;
+  if (!src || prefs.icons[project(w)]) return;
+  const image = el("img", "logo");
+  image.src = src;
+  image.alt = "";
+  return image;
+}
 const projectName = (w: Workspace) =>
+  info(w)?.alias ||
   w.project ||
   snapshot.projects.find((p) => p.id === w.projectId && p.hostId === w.hostId)
     ?.name ||
@@ -154,16 +180,19 @@ function projects() {
       seen.add(id);
       const line = el("div", "line");
       const fav = prefs.favorites.includes(id);
+      const image = logo(w);
+      const pick = btn(
+        (image ? "" : badge(w)) +
+          "  " +
+          projectName(w) +
+          (w.hostId && w.hostId !== "local" ? " · " + w.hostId : ""),
+        () => projectFilter(id),
+        undefined,
+        "fill truncate",
+      );
+      if (image) pick.prepend(image);
       line.append(
-        btn(
-          badge(w) +
-            "  " +
-            projectName(w) +
-            (w.hostId && w.hostId !== "local" ? " · " + w.hostId : ""),
-          () => projectFilter(id),
-          undefined,
-          "fill truncate",
-        ),
+        pick,
         btn(
           fav ? "Unpin project" : "Pin project",
           () => {
@@ -477,6 +506,39 @@ function group(rows: Thread[]) {
     btn("Remove from group", () => set("")),
   );
 }
+function nest(t: Thread) {
+  const query = field("Find a parent thread"),
+    list = el("div", "list");
+  const byId = new Map(snapshot.threads.map((r) => [r.id, r]));
+  const candidates = snapshot.threads.filter(
+    (r) =>
+      !m(r).archived &&
+      project(displaySpace(r)) === project(displaySpace(t)) &&
+      canNest(t, r, byId, meta),
+  );
+  const set = (parent?: string | null) =>
+    mutate("Nesting updated", () => {
+      meta[t.id] = { ...m(t), parent };
+    });
+  const display = () => {
+    list.replaceChildren();
+    if (parentOf(t, meta) || (t.outside && m(t).parent === undefined))
+      list.append(btn("Move to top level", () => set(null)));
+    if (m(t).parent !== undefined)
+      list.append(btn("Use automatic nesting", () => set()));
+    for (const r of candidates) {
+      const text = name(r) + " · " + r.agent + " · " + shelf(r, m(r), prefs);
+      if (text.toLowerCase().includes(query.input.value.toLowerCase()))
+        list.append(btn(text, () => set(r.id), undefined, "truncate"));
+    }
+    if (!list.children.length)
+      list.append(el("small", "", "No eligible parent in this project"));
+  };
+  query.input.oninput = display;
+  display();
+  modal("Nest under", query.box, list);
+  query.input.focus();
+}
 function actions(rows: Thread[]) {
   const t = rows[0],
     p = m(t),
@@ -498,7 +560,8 @@ function actions(rows: Thread[]) {
     if (rows.length === 1)
       list.append(
         btn("Rename, link & details", () => details(t)),
-        btn("Filter by project", () => projectFilter(project(space(t)))),
+        btn("Nest under…", () => nest(t)),
+        btn("Filter by project", () => projectFilter(project(displaySpace(t)))),
         btn("New thread here", () => compose(undefined, t.workspace)),
       );
     list.append(
@@ -684,7 +747,7 @@ function row(t: Thread, s: Shelf) {
       "span",
       "truncate",
       [
-        projectName(w),
+        projectName(displaySpace(t)),
         t.branch || w.branch || w.name,
         t.agent,
         p.link ? "Linked" : "",
@@ -695,7 +758,10 @@ function row(t: Thread, s: Shelf) {
     ),
   );
   copy.append(el("span", "title truncate", name(t)), sub);
-  b.append(el("span", "mark", selected.has(t.id) ? "✓" : badge(w)), copy);
+  const mark = el("span", "mark"),
+    brand = displaySpace(t);
+  mark.append(selected.has(t.id) ? "✓" : (logo(brand) ?? badge(brand)));
+  b.append(mark, copy);
   const side = el("div", "side");
   side.append(el("small", "time", age(t.at)));
   if (!archive)
@@ -714,6 +780,110 @@ function toggle(key: string) {
     : [...prefs.collapsed, key];
   draw();
   void save();
+}
+function settleAll(rows: Thread[]) {
+  const batch = rows.filter(canSettle);
+  modal(
+    "Settle " + batch.length + " threads?",
+    el(
+      "p",
+      "",
+      "Moves eligible threads in this Inbox view to Settled. Running agents and input requests stay visible. No sessions are deleted.",
+    ),
+    btn(
+      "Settle " + batch.length + " threads",
+      async () => {
+        const next = historyId
+          ? await orca.plugin.request("history", { id: historyId })
+          : await orca.plugin.request("snapshot");
+        const current = new Map(next.threads.map((t) => [t.id, t]));
+        const checked = batch.map((t) => {
+          const latest = current.get(t.id);
+          if (
+            !latest ||
+            latest.at !== t.at ||
+            !canSettle(latest) ||
+            shelf(latest, m(latest), prefs) !== "Inbox"
+          )
+            throw Error("Threads changed. Close and refresh before settling.");
+          return latest;
+        });
+        change(checked, "settle");
+      },
+      undefined,
+      "primary",
+    ),
+  );
+}
+function renderTree(list: HTMLElement, items: Thread[], s: Shelf) {
+  const add = (branch: Branch, depth: number) => {
+    const { t, count, nodes } = branch,
+      r = row(t, s);
+    visible.push(t);
+    if (depth) {
+      r.style.marginLeft = Math.min(depth, 5) * 14 + "px";
+      r.classList.add("nested");
+    }
+    const key = "branch:" + t.id;
+    const locked = !!filter || nodes.some((n) => n.active);
+    const folded = !locked && prefs.collapsed.includes(key);
+    if (count) {
+      const toggleBranch = btn(
+        (folded ? "Expand " : "Collapse ") +
+          count +
+          (count === 1 ? " subagent" : " subagents"),
+        () => toggle(key),
+        folded ? "right" : "down",
+        "disclosure",
+      );
+      toggleBranch.setAttribute("aria-expanded", String(!folded));
+      toggleBranch.disabled = locked;
+      toggleBranch.append(String(count));
+      r.prepend(toggleBranch);
+    }
+    list.append(r);
+    if (!folded) for (const child of nodes) add(child, depth + 1);
+  };
+  const families = new Map<string, Branch[]>();
+  for (const b of tree(items, meta)) {
+    const t = b.t;
+    const key =
+      parentOf(t, meta) ?? (m(t).parent === undefined ? t.outside : undefined);
+    if (!key) {
+      add(b, 0);
+      continue;
+    }
+    const branches = families.get(key) ?? [];
+    branches.push(b);
+    families.set(key, branches);
+  }
+  for (const [id, branches] of families) {
+    const parent = snapshot.threads.find((t) => t.id === id);
+    const key = "family:" + id;
+    const locked = !!filter || branches.some((b) => b.active);
+    const folded = !locked && prefs.collapsed.includes(key);
+    const caption =
+      parent && !m(parent).archived
+        ? name(parent)
+        : "Parent outside view · " + (parent ? "archived" : id.slice(-8));
+    const header = btn(
+      caption,
+      () => toggle(key),
+      folded ? "right" : "down",
+      "label family truncate",
+    );
+    header.append(
+      el(
+        "span",
+        "count",
+        String(branches.reduce((n, b) => n + b.count + 1, 0)),
+      ),
+    );
+    header.disabled = locked;
+    header.setAttribute("aria-expanded", String(!folded));
+    list.append(header);
+    if (!folded) for (const b of branches) add(b, 1);
+  }
 }
 function draw() {
   const focus =
@@ -740,6 +910,8 @@ function draw() {
     btn("Settings", settings, "settings"),
     btn("New thread", () => compose(), "add", "primary"),
   );
+  const image = !archive && prefs.project && w && logo(w);
+  if (image) bar.querySelector(".picker svg")?.replaceWith(image);
   const strip = el("div", "line strip");
   if (!head.contains(search)) strip.append(icon("search"), search);
   strip.append(
@@ -766,7 +938,7 @@ function draw() {
     return (
       (!historyId || t.workspace === historyId) &&
       !!p.archived === archive &&
-      (!prefs.project || project(w) === prefs.project) &&
+      (!prefs.project || project(displaySpace(t)) === prefs.project) &&
       (!onlyUnread || unread(t, p)) &&
       [
         name(t),
@@ -775,7 +947,7 @@ function draw() {
         p.link,
         w.name,
         w.path,
-        projectName(w),
+        projectName(displaySpace(t)),
         w.branch,
         t.branch,
         t.agent,
@@ -861,14 +1033,20 @@ function draw() {
     label.setAttribute("aria-expanded", String(!closed));
     label.ondragover = (e) => e.preventDefault();
     label.ondrop = (e) => drop(e, s);
-    box.append(label);
+    const heading = el("div", "line");
+    heading.append(label);
+    if (s === "Inbox" && matches.some(canSettle))
+      heading.append(
+        btn("Settle all", () => settleAll(matches), "check", "label settleAll"),
+      );
+    box.append(heading);
     if (!closed) {
       const list = el("div", "rows"),
         groups = new Map<string, Thread[]>();
       for (const t of matches) {
         const g =
           s === "Inbox" && prefs.groupProjects
-            ? projectName(space(t))
+            ? projectName(displaySpace(t))
             : m(t).group || "";
         if (!groups.has(g)) groups.set(g, []);
         groups.get(g)!.push(t);
@@ -889,13 +1067,16 @@ function draw() {
             ),
             btn("Group actions", () => actions(items), "more"),
           );
+          const brand =
+            s === "Inbox" &&
+            prefs.groupProjects &&
+            logo(displaySpace(items[0]));
+          if (brand)
+            groupBar.firstElementChild?.firstElementChild?.after(brand);
           list.append(groupBar);
           if (fold) continue;
         }
-        for (const t of items) {
-          visible.push(t);
-          list.append(row(t, s));
-        }
+        renderTree(list, items, s);
       }
       if (!matches.length && (s === "Inbox" || s === "Archive"))
         list.append(

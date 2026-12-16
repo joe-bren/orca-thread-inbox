@@ -130,3 +130,52 @@ test("archive, restore and narrow layout", async ({ page: p }) => {
   await b(p, "Archive").first().click();
   await expect(row).toBeVisible();
 });
+
+test("settle a batch with confirmation, protect input and working, then undo", async ({
+  page: p,
+}) => {
+  await b(p, "Settle all").click();
+  await b(p, "Settle 3 threads").click();
+  await expect(p.locator(".thread")).toHaveCount(1);
+  await expect(b(p, "Open Check mobile layout")).toBeVisible();
+  await expect(b(p, "Working")).toContainText("2");
+  await expect(b(p, "Settled")).toContainText("3");
+  await b(p, "Undo").click();
+  await expect(p.locator(".thread")).toHaveCount(4);
+});
+test("nested children persist, collapse, reappear in search, and detach", async ({
+  page: p,
+}) => {
+  const child = b(p, "Resume Add release notes");
+  await child.click({ button: "right" });
+  await b(p, "Nest under…").click();
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: /Review signup copy/ })
+    .click();
+  await p.reload();
+  await expect(p.locator(".nested")).toHaveCount(1);
+  await p.locator(".disclosure").click();
+  await expect(child).toBeHidden();
+  await p.getByRole("searchbox").fill("release");
+  await expect(child).toBeVisible();
+  await child.click({ button: "right" });
+  await b(p, "Nest under…").click();
+  await b(p, "Move to top level").click();
+  await expect(p.locator(".nested")).toHaveCount(0);
+});
+test("busy sessions abort a stale bulk confirmation", async ({ page: p }) => {
+  await b(p, "Settle all").click();
+  await p.evaluate(() => {
+    const api = window.orca.plugin,
+      request = api.request;
+    api.request = async (...args) => {
+      const result = await request(...args);
+      result.threads[1].state = "blocked";
+      return result;
+    };
+  });
+  await b(p, "Settle 3 threads").click();
+  await expect(p.locator("dialog .error")).toContainText("Threads changed");
+  await expect(b(p, "Settled")).toContainText("0");
+});

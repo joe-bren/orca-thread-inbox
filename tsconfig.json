@@ -1,5 +1,18 @@
 {
   "extends": "./quality/sdk/tsconfig.json",
-  "compilerOptions": { "rootDir": "src" },
+  "compilerOptions": {
+    "rootDir": "src",
+    "typeRoots": ["quality/sdk", "quality/node_modules/@types"],
+    "types": [
+      "orca",
+      "orca-host",
+      "orca-frame",
+      "orca-worker",
+      "orca-services",
+      "orca-testing",
+      "node"
+    ],
+    "preserveSymlinks": false
+  },
   "include": ["src"]
 }

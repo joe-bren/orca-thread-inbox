@@ -123,3 +123,68 @@ test("worker refuses arbitrary destinations and launches only validated tasks", 
   assert.equal(calls.at(-1)[0], "workspace.create");
   assert.equal(calls.at(-1)[1].open, false);
 });
+
+import { associate } from "../src/local.ts";
+import { tree, canNest, canSettle } from "../src/model.ts";
+test("direct and indirect subagents follow their parent with stable membership", () => {
+  const a = { ...t, id: "a" },
+    b = { ...t, id: "b", parent: "a" },
+    child = { ...t, id: "c", parent: "b", state: "waiting" };
+  const family = [child, b, a];
+  const nodes = tree(family, {});
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].count, 2);
+  assert.equal(nodes[0].nodes[0].nodes[0].t.id, "c");
+  assert.equal(nodes[0].active, true);
+  assert.equal(
+    canNest(a, child, new Map(family.map((x) => [x.id, x])), {}),
+    false,
+  );
+  assert.equal(tree(family, { a: { parent: "c" } }).length, 3);
+  assert.equal(tree([child, b], {})[0].count, 1);
+  assert.equal(tree(family, { b: { parent: null } }).length, 2);
+  assert.equal(canSettle({ ...t, running: true }), false);
+});
+test("match exact local IDs, reject ambiguous parents, ignore network images and preserve destinations", () => {
+  const s = {
+    projects: [
+      { id: "p", path: "/demo", hostId: "local" },
+      { id: "q", path: "/demo", hostId: "ssh:test" },
+    ],
+    spaces: [
+      { id: "h", hostId: "local", kind: "folder" },
+      { id: "r", hostId: "ssh:test" },
+    ],
+    threads: ["alpha", "bravo", "charlie", "delta"].map((session, i) => ({
+      session,
+      id: String(i),
+      workspace: i === 3 ? "r" : "h",
+    })),
+  };
+  associate(
+    s,
+    {
+      projects: {
+        "/demo": {
+          label: "Demo",
+          source: "demo",
+          logo: "https://example.org/a.png",
+        },
+      },
+    },
+    [
+      { child: "bravo", parent: "alpha", project: "demo" },
+      { child: "delta", parent: "alpha" },
+      { child: "charlie", parent: "alpha" },
+      { child: "charlie", parent: "bravo" },
+    ],
+  );
+  assert.equal(s.threads[1].parent, "0");
+  assert.equal(s.threads[1].displayProject, "p");
+  assert.equal(s.threads[1].workspace, "h");
+  assert.equal(s.threads[2].parent, undefined);
+  assert.equal(s.threads[3].parent, undefined);
+  assert.equal(s.projects[0].logo, undefined);
+  assert.equal(s.projects[0].alias, "Demo");
+  assert.equal(s.projects[1].alias, undefined);
+});
